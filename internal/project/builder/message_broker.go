@@ -19,14 +19,14 @@ var brokerOptions = map[int]string{
 }
 
 // messageBrokerFlow is almost identical to the database flow, go check it.
-func messageBrokerFlow(ctx context.Context, rc RootCmd) error {
-	want, err := hasMessageBroker(ctx, rc.Log)
+func messageBrokerFlow(ctx context.Context, app Application) error {
+	want, err := hasMessageBroker(ctx, app.Log)
 	if err != nil {
 		return err
 	}
 
 	if want {
-		choices, err := askMessageBroker(rc.Log)
+		choices, err := askMessageBroker(app.Log)
 		if err != nil {
 			return err
 		}
@@ -43,18 +43,18 @@ func messageBrokerFlow(ctx context.Context, rc RootCmd) error {
 
 			switch choice {
 			case enums.RabbitMQ:
-				if err := createGenericCompose(rc, templates.RabbitMQCompose, enums.RabbitMQ); err != nil {
+				if err := createGenericCompose(app, templates.RabbitMQCompose, enums.RabbitMQ); err != nil {
 					return err
 				}
 
 			case enums.Kafka:
-				if err := createGenericCompose(rc, templates.KafkaCompose, enums.Kafka); err != nil {
+				if err := createGenericCompose(app, templates.KafkaCompose, enums.Kafka); err != nil {
 					return err
 				}
 
 			default:
-				rc.Log.Warningln("Invalid input, using RabbitMQ as the default...")
-				if err := createGenericCompose(rc, templates.RabbitMQCompose, enums.RabbitMQ); err != nil {
+				app.Log.Warningln("Invalid input, using RabbitMQ as the default...")
+				if err := createGenericCompose(app, templates.RabbitMQCompose, enums.RabbitMQ); err != nil {
 					return err
 				}
 			}

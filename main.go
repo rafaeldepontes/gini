@@ -18,23 +18,23 @@ func main() {
 	)
 	defer stop()
 
-	rootCmd := builder.NewRootCmd()
-	rootCmd.SetContext(ctx)
+	app := builder.NewApplication()
+	app.SetContext(ctx)
 
-	if err := rootCmd.Execute(); err != nil {
-		rootCmd.Log.Errorln("\n[ERROR] command failed:", err)
-		revert(rootCmd)
+	if err := app.Execute(); err != nil {
+		app.Log.Errorln("\n[ERROR] command failed:", err)
+		revert(app)
 		os.Exit(1)
 	}
 }
 
-func revert(cmd *builder.RootCmd) {
-	cmd.Log.Infoln("reverting changes.")
-	if err := cmd.RevertChanges(); err != nil {
+func revert(app *builder.Application) {
+	app.Log.Infoln("reverting changes.")
+	if err := app.RevertChanges(); err != nil {
 		if _, is := errors.AsType[*os.PathError](err); is {
-			cmd.Log.Errorln("[ERROR] cannot delete root directory...")
+			app.Log.Errorln("[ERROR] cannot delete root directory...")
 			return
 		}
-		cmd.Log.Errorln("[ERROR] couldn't revert changes:", err)
+		app.Log.Errorln("[ERROR] couldn't revert changes:", err)
 	}
 }

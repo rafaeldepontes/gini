@@ -8,9 +8,9 @@ import (
 )
 
 // createVolumes is self explanatory...
-func createVolumes(rc RootCmd) error {
+func createVolumes(app Application) error {
 	f, err := os.OpenFile(
-		path.Join(rc.projectName, DockerCompose),
+		path.Join(app.projectName, DockerCompose),
 		os.O_RDWR|os.O_APPEND,
 		DefaultFileMode,
 	)
@@ -19,13 +19,13 @@ func createVolumes(rc RootCmd) error {
 	}
 	defer f.Close()
 
-	if len(rc.docker.volumes) > 0 {
+	if len(app.docker.volumes) > 0 {
 		if _, err = f.Write(templates.VolumeTemplate); err != nil {
 			return err
 		}
 	}
 
-	for name := range rc.docker.volumes {
+	for name := range app.docker.volumes {
 		if _, err := f.Write(templates.Volumes[name]); err != nil {
 			return err
 		}

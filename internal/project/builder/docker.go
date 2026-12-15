@@ -15,35 +15,35 @@ const (
 )
 
 // dockerFlow calls all the docker related functions if the users agrees.
-func dockerFlow(ctx context.Context, rc RootCmd) error {
-	want, err := hasDocker(ctx, rc.Log)
+func dockerFlow(ctx context.Context, app Application) error {
+	want, err := hasDocker(ctx, app.Log)
 	if err != nil {
 		return err
 	}
 
 	if want {
 		// Manages part of the docker logic
-		if err := createDocker(rc.projectName); err != nil {
+		if err := createDocker(app.projectName); err != nil {
 			return err
 		}
 
 		// Manages brokers
-		if err := messageBrokerFlow(ctx, rc); err != nil {
+		if err := messageBrokerFlow(ctx, app); err != nil {
 			return err
 		}
 
 		// Manages databases
-		if err := databaseFlow(ctx, rc); err != nil {
+		if err := databaseFlow(ctx, app); err != nil {
 			return err
 		}
 
 		// TODO: Add the ToolStack here for anyone that wants to use AWS.
 
-		if err := addGolangCompose(rc); err != nil {
+		if err := addGolangCompose(app); err != nil {
 			return err
 		}
 
-		if err := createVolumes(rc); err != nil {
+		if err := createVolumes(app); err != nil {
 			return err
 		}
 	}
