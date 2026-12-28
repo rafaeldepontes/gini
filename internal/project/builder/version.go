@@ -6,7 +6,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func (rc RootCmd) Version() *cobra.Command {
+func (app Application) Version() *cobra.Command {
 	return &cobra.Command{
 		Use:     "version",
 		Aliases: []string{"v"},

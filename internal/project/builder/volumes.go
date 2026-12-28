@@ -1,5 +1,5 @@
 package builder
 
-func createVolumes(rc RootCmd) error {
-	return appendCompose(rc.projectName, "volumes", rc.docker.volumes)
+func createVolumes(app Application) error {
+	return appendCompose(app.projectName, "volumes", app.docker.volumes)
 }

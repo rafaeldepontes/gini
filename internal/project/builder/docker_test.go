@@ -8,17 +8,17 @@ import (
 )
 
 func TestGolangComposeWithoutDependencies(t *testing.T) {
-	rc := RootCmd{projectName: t.TempDir(), docker: newDocker()}
-	if err := createDocker(rc.projectName); err != nil {
+	app := Application{projectName: t.TempDir(), docker: newDocker()}
+	if err := createDocker(app.projectName); err != nil {
 		t.Fatal(err)
 	}
-	if err := addGolangCompose(rc); err != nil {
+	if err := addGolangCompose(app); err != nil {
 		t.Fatal(err)
 	}
-	if err := createVolumes(rc); err != nil {
+	if err := createVolumes(app); err != nil {
 		t.Fatal(err)
 	}
-	content, err := os.ReadFile(filepath.Join(rc.projectName, DockerCompose))
+	content, err := os.ReadFile(filepath.Join(app.projectName, DockerCompose))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,27 +32,27 @@ func TestGolangComposeWithoutDependencies(t *testing.T) {
 }
 
 func TestDockerComposeWithServices(t *testing.T) {
-	rc := RootCmd{projectName: t.TempDir(), docker: newDocker()}
-	if err := createDocker(rc.projectName); err != nil {
+	app := Application{projectName: t.TempDir(), docker: newDocker()}
+	if err := createDocker(app.projectName); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"postgres", "mysql", "sqlserver", "mongo"} {
-		if err := createCompose(rc, name); err != nil {
+		if err := createCompose(app, name); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, name := range []string{"redis-compose", "rabbitmq", "kafka"} {
-		if err := createGenericCompose(rc, name); err != nil {
+		if err := createGenericCompose(app, name); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := addGolangCompose(rc); err != nil {
+	if err := addGolangCompose(app); err != nil {
 		t.Fatal(err)
 	}
-	if err := createVolumes(rc); err != nil {
+	if err := createVolumes(app); err != nil {
 		t.Fatal(err)
 	}
-	content, err := os.ReadFile(filepath.Join(rc.projectName, DockerCompose))
+	content, err := os.ReadFile(filepath.Join(app.projectName, DockerCompose))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestDockerComposeWithServices(t *testing.T) {
 	if volumes != "  mongo:\n  mysql:\n  postgres:\n  sqlserver:\n" {
 		t.Errorf("unexpected named volumes:\n%s", volumes)
 	}
-	dockerfile, err := os.ReadFile(filepath.Join(rc.projectName, DockerFile))
+	dockerfile, err := os.ReadFile(filepath.Join(app.projectName, DockerFile))
 	if err != nil {
 		t.Fatal(err)
 	}

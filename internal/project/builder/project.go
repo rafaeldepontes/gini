@@ -29,9 +29,9 @@ type docker struct {
 }
 
 // This should be an interface maybe... But i'm not willing to make this change
-// so this will be a struct holding some of the rc.log.c and then I will update it
+// so this will be a struct holding some of the app.log.c and then I will update it
 // as needed.
-type RootCmd struct {
+type Application struct {
 	projectName string
 	cmd         *cobra.Command
 	Log         log.Logger
@@ -45,9 +45,9 @@ func newDocker() *docker {
 	}
 }
 
-// NewRootCmd inits a new rootcmd.
-func NewRootCmd() *RootCmd {
-	rc := &RootCmd{
+// NewApplication inits a new application.
+func NewApplication() *Application {
+	app := &Application{
 		Log:    log.NewLogger(),
 		docker: newDocker(),
 	}
@@ -59,33 +59,33 @@ func NewRootCmd() *RootCmd {
 		SilenceErrors: true,
 		SilenceUsage:  true,
 	}
-	cmd.AddCommand(rc.BuildProject())
-	cmd.AddCommand(rc.Update())
-	cmd.AddCommand(rc.Version())
-	rc.Log.Info()
+	cmd.AddCommand(app.BuildProject())
+	cmd.AddCommand(app.Update())
+	cmd.AddCommand(app.Version())
+	app.Log.Info()
 
-	rc.cmd = cmd
-	return rc
+	app.cmd = cmd
+	return app
 }
 
 // Execute uses the args (os.Args[1:] by default) and run through the command tree finding appropriate matches for commands and then corresponding flags. (I got this description from cobra function...)
-func (rc RootCmd) Execute() error {
-	return rc.cmd.Execute()
+func (app Application) Execute() error {
+	return app.cmd.Execute()
 }
 
 // ExecuteContext is the same as Execute(), but sets the ctx on the command. Retrieve ctx by calling cmd.Context() inside your *Run lifecycle or ValidArgs functions. (I got this description from cobra function...)
-func (rc RootCmd) ExecuteContext(ctx context.Context) error {
-	return rc.cmd.ExecuteContext(ctx)
+func (app Application) ExecuteContext(ctx context.Context) error {
+	return app.cmd.ExecuteContext(ctx)
 }
 
-func (rc RootCmd) SetContext(ctx context.Context) {
-	rc.cmd.SetContext(ctx)
+func (app Application) SetContext(ctx context.Context) {
+	app.cmd.SetContext(ctx)
 }
 
 // RevertChanges delete the project's directory
-func (rc RootCmd) RevertChanges() error {
-	if rc.projectName != "" {
-		return os.RemoveAll(fmt.Sprintf("./%s", rc.projectName))
+func (app Application) RevertChanges() error {
+	if app.projectName != "" {
+		return os.RemoveAll(fmt.Sprintf("./%s", app.projectName))
 	}
 	return nil
 }
@@ -94,40 +94,40 @@ func (rc RootCmd) RevertChanges() error {
 //
 // When called it will make some questions to the user and should build the whole
 // project from it, so it's basically a bunch of edge cases...
-func (rc *RootCmd) BuildProject() *cobra.Command {
+func (app *Application) BuildProject() *cobra.Command {
 	return &cobra.Command{
 		Use:     "build",
 		Aliases: []string{"b"},
 		Short:   "Build the project based on some questions",
 		Long:    LongDescription,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			rc.Log.PrintBanner(projectBanner)
+			app.Log.PrintBanner(projectBanner)
 			ctx := cmd.Context()
 
-			rc.Log.Info("Project name: ")
+			app.Log.Info("Project name: ")
 			projectName, err := scanLine(ctx)
 			if err != nil {
 				return err
 			}
-			rc.projectName = projectName
+			app.projectName = projectName
 
-			if err := createGoMod(ctx, *rc); err != nil {
+			if err := createGoMod(ctx, *app); err != nil {
 				return err
 			}
 
-			if err := dockerFlow(ctx, *rc); err != nil {
+			if err := dockerFlow(ctx, *app); err != nil {
 				return err
 			}
 
-			if err := nixFlow(ctx, *rc); err != nil {
+			if err := nixFlow(ctx, *app); err != nil {
 				return err
 			}
 
-			if err := createGitEnv(ctx, *rc); err != nil {
+			if err := createGitEnv(ctx, *app); err != nil {
 				return err
 			}
 
-			rc.Log.Infoln("Build completed successfully")
+			app.Log.Infoln("Build completed successfully")
 			return nil
 		},
 	}
@@ -136,7 +136,7 @@ func (rc *RootCmd) BuildProject() *cobra.Command {
 // Update runs "go install github.com/rafaeldepontes/gini@latest"
 //
 // If any update is available it will be installed.
-func (rc RootCmd) Update() *cobra.Command {
+func (app Application) Update() *cobra.Command {
 	return &cobra.Command{
 		Use:     "update",
 		Aliases: []string{"u"},

@@ -17,14 +17,14 @@ var brokerOptions = map[int]string{
 	2: "Kafka",
 }
 
-func messageBrokerFlow(ctx context.Context, rc RootCmd) error {
-	want, err := hasMessageBroker(ctx, rc.Log)
+func messageBrokerFlow(ctx context.Context, app Application) error {
+	want, err := hasMessageBroker(ctx, app.Log)
 	if err != nil {
 		return err
 	}
 
 	if want {
-		choices, err := askMessageBroker(rc.Log)
+		choices, err := askMessageBroker(app.Log)
 		if err != nil {
 			return err
 		}
@@ -41,18 +41,18 @@ func messageBrokerFlow(ctx context.Context, rc RootCmd) error {
 
 			switch choice {
 			case enums.RabbitMQ:
-				if err := createGenericCompose(rc, "rabbitmq"); err != nil {
+				if err := createGenericCompose(app, "rabbitmq"); err != nil {
 					return err
 				}
 
 			case enums.Kafka:
-				if err := createGenericCompose(rc, "kafka"); err != nil {
+				if err := createGenericCompose(app, "kafka"); err != nil {
 					return err
 				}
 
 			default:
-				rc.Log.Warningln("Invalid input, using RabbitMQ as the default...")
-				if err := createGenericCompose(rc, "rabbitmq"); err != nil {
+				app.Log.Warningln("Invalid input, using RabbitMQ as the default...")
+				if err := createGenericCompose(app, "rabbitmq"); err != nil {
 					return err
 				}
 			}
