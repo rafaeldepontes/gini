@@ -17,22 +17,23 @@ var nixFlakeTemplate string
 //go:embed templates/compat.nix.tmpl
 var NixCompatTemplate string
 
-func nixFlow(ctx context.Context, rc RootCmd) error {
-	want, err := hasNix(ctx, rc.Log)
+func nixFlow(ctx context.Context, app Application) error {
+	want, err := hasNix(ctx, app.Log)
 	if err != nil {
 		return err
 	}
 
 	if want {
-		wantsNixCompatFiles, err := hasNixCompatFiles(ctx, rc.Log)
+		wantsNixCompatFiles, err := hasNixCompatFiles(ctx, app.Log)
 		if err != nil {
 			return err
 		}
 
-		if err := createNixFiles(rc, wantsNixCompatFiles); err != nil {
+		if err := createNixFiles(app, wantsNixCompatFiles); err != nil {
 			return err
 		}
-		if err := createDerivationGitignore(rc); err != nil {
+
+		if err := createDerivationGitignore(app); err != nil {
 			return err
 		}
 	}
@@ -69,7 +70,7 @@ func hasNixCompatFiles(ctx context.Context, log log.Logger) (bool, error) {
 	return want, nil
 }
 
-func createNixFiles(rc RootCmd, flakeCompat bool) error {
+func createNixFiles(app Application, flakeCompat bool) error {
 	flakeT, err := template.New("flake.nix").Parse(nixFlakeTemplate)
 	if err != nil {
 		return err
@@ -93,7 +94,7 @@ func createNixFiles(rc RootCmd, flakeCompat bool) error {
 	files := make([]*os.File, 0, len(filesToBeCreated))
 	for _, v := range filesToBeCreated {
 		f, err := os.Create(
-			path.Join(rc.projectName, v),
+			path.Join(app.projectName, v),
 		)
 		if err != nil {
 			return err
@@ -104,7 +105,7 @@ func createNixFiles(rc RootCmd, flakeCompat bool) error {
 	}
 
 	templateData := map[string]string{
-		"ProjectName": rc.projectName,
+		"ProjectName": app.projectName,
 		"Function":    "defaultNix",
 	}
 
@@ -141,8 +142,8 @@ func createNixFiles(rc RootCmd, flakeCompat bool) error {
 	return nil
 }
 
-func createDerivationGitignore(rc RootCmd) error {
-	filename := path.Join(rc.projectName, ".gitignore")
+func createDerivationGitignore(app Application) error {
+	filename := path.Join(app.projectName, ".gitignore")
 	textToAppend := "/out\n\n"
 
 	f, err := os.OpenFile(filename, os.O_APPEND|os.O_CREATE|os.O_WRONLY, DefaultFileMode)
