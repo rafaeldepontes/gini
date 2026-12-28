@@ -10,7 +10,6 @@ import (
 	"github.com/rafaeldepontes/gini/internal/log"
 	enums "github.com/rafaeldepontes/gini/internal/project/builder/enums/broker"
 	dbEnum "github.com/rafaeldepontes/gini/internal/project/builder/enums/database"
-	"github.com/rafaeldepontes/gini/internal/project/builder/templates"
 )
 
 var brokerOptions = map[int]string{
@@ -18,7 +17,6 @@ var brokerOptions = map[int]string{
 	2: "Kafka",
 }
 
-// messageBrokerFlow is almost identical to the database flow, go check it.
 func messageBrokerFlow(ctx context.Context, rc RootCmd) error {
 	want, err := hasMessageBroker(ctx, rc.Log)
 	if err != nil {
@@ -43,18 +41,18 @@ func messageBrokerFlow(ctx context.Context, rc RootCmd) error {
 
 			switch choice {
 			case enums.RabbitMQ:
-				if err := createGenericCompose(rc, templates.RabbitMQCompose, enums.RabbitMQ); err != nil {
+				if err := createGenericCompose(rc, "rabbitmq"); err != nil {
 					return err
 				}
 
 			case enums.Kafka:
-				if err := createGenericCompose(rc, templates.KafkaCompose, enums.Kafka); err != nil {
+				if err := createGenericCompose(rc, "kafka"); err != nil {
 					return err
 				}
 
 			default:
 				rc.Log.Warningln("Invalid input, using RabbitMQ as the default...")
-				if err := createGenericCompose(rc, templates.RabbitMQCompose, enums.RabbitMQ); err != nil {
+				if err := createGenericCompose(rc, "rabbitmq"); err != nil {
 					return err
 				}
 			}
@@ -91,7 +89,7 @@ func askMessageBroker(log log.Logger) ([]string, error) {
 	return choices, nil
 }
 
-// hasDatabase checks to see if the user want or not a database in their docker-compose.
+// hasMessageBroker checks to see if the user want or not a database in their docker-compose.
 func hasMessageBroker(ctx context.Context, log log.Logger) (bool, error) {
 	want, err := askUser(ctx, log, " Do you want a message broker on your docker-compose? (y/n) ")
 	if err != nil {

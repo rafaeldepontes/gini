@@ -21,8 +21,6 @@ const (
 	GitIgnoreName = ".gitignore"
 )
 
-// createGitEnv holds the logic for any git related feature, like for instance
-// the .git dir, .gitignore file and the README as well.
 func createGitEnv(ctx context.Context, rc RootCmd) error {
 	readmePath := path.Join(rc.projectName, ReadMeName)
 	f, err := os.Create(readmePath)

@@ -7,8 +7,6 @@ import (
 	"path"
 	"path/filepath"
 	"text/template"
-
-	"github.com/rafaeldepontes/gini/internal/project/builder/templates"
 )
 
 const (
@@ -20,7 +18,9 @@ const (
 //go:embed templates/go.mod.tmpl
 var goModTemplate string
 
-// createGoMod literally just creates the 'go.mod'
+//go:embed templates/main.go.tmpl
+var mainGoTemplate []byte
+
 func createGoMod(ctx context.Context, rc RootCmd) error {
 	name := path.Join(rc.projectName, GoModFile)
 
@@ -67,7 +67,7 @@ func createGoMod(ctx context.Context, rc RootCmd) error {
 	}
 	defer main_go.Close()
 
-	_, err = main_go.Write([]byte("package main\n\nfunc main() {\n\n}\n"))
+	_, err = main_go.Write(mainGoTemplate)
 	if err != nil {
 		return err
 	}
@@ -75,44 +75,10 @@ func createGoMod(ctx context.Context, rc RootCmd) error {
 	return nil
 }
 
-// addGolangCompose writes into the docker compose the Golang service if the user
-// has one
 func addGolangCompose(rc RootCmd) error {
-	f, err := os.OpenFile(
-		path.Join(rc.projectName, DockerCompose),
-		os.O_RDWR|os.O_APPEND,
-		DefaultFileMode,
-	)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-
-	_, err = f.Write(templates.GolangProjectComposeFirstHalf)
-	if err != nil {
-		return err
-	}
-
-	_, err = f.Write(templates.DependsOnTemplate)
-	if err != nil {
-		return err
-	}
-
-	// Depends-on logic
-	for name := range rc.docker.dependsOn {
-		if _, err := f.Write(templates.DependsOn[name]); err != nil {
-			return err
-		}
-	}
-
-	_, err = f.Write(templates.GolangProjectComposeSecondHalf)
-	if err != nil {
-		return err
-	}
-	return nil
+	return appendCompose(rc.projectName, "golang-project", rc.docker.dependsOn)
 }
 
-// isRoot checks if the project name is one of the valid inputs for a root dir.
 func isRoot(src string) bool {
 	return src == "" || src == "." || src == "/" || src == "./"
 }

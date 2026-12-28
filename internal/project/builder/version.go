@@ -6,7 +6,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Version represents the version command
 func (rc RootCmd) Version() *cobra.Command {
 	return &cobra.Command{
 		Use:     "version",
