@@ -42,16 +42,17 @@ func dockerFlow(ctx context.Context, app Application) error {
 
 		// TODO: Add the ToolStack here for anyone that wants to use AWS.
 
-		if err := addGolangCompose(app); err != nil {
-			return err
-		}
-
-		if err := createVolumes(app); err != nil {
-			return err
-		}
+		return finishDocker(app)
 	}
 
 	return nil
+}
+
+func finishDocker(app Application) error {
+	if err := addGolangCompose(app); err != nil {
+		return err
+	}
+	return createVolumes(app)
 }
 
 // hasDocker handles the logic behind the docker-compose and the dockerfile, it appears only once at the start.
