@@ -21,10 +21,8 @@ const (
 	GitIgnoreName = ".gitignore"
 )
 
-// createGitEnv holds the logic for any git related feature, like for instance
-// the .git dir, .gitignore file and the README as well.
-func createGitEnv(ctx context.Context, rc RootCmd) error {
-	readmePath := path.Join(rc.projectName, ReadMeName)
+func createGitEnv(ctx context.Context, app Application) error {
+	readmePath := path.Join(app.projectName, ReadMeName)
 	f, err := os.Create(readmePath)
 	if err != nil {
 		return err
@@ -37,10 +35,10 @@ func createGitEnv(ctx context.Context, rc RootCmd) error {
 	}
 
 	templateData := map[string]string{
-		"Name": rc.projectName,
+		"Name": app.projectName,
 	}
 
-	if isRoot(rc.projectName) {
+	if isRoot(app.projectName) {
 		dir, _ := os.Getwd()
 		templateData["Name"] = filepath.Base(dir)
 	}
@@ -51,7 +49,7 @@ func createGitEnv(ctx context.Context, rc RootCmd) error {
 		return err
 	}
 
-	gitPath := path.Join(rc.projectName, GitIgnoreName)
+	gitPath := path.Join(app.projectName, GitIgnoreName)
 	gitF, err := os.OpenFile(
 		gitPath,
 		os.O_CREATE|os.O_WRONLY|os.O_APPEND,
@@ -75,7 +73,7 @@ func createGitEnv(ctx context.Context, rc RootCmd) error {
 		return err
 	}
 
-	if err = gitInit(ctx, rc); err != nil {
+	if err = gitInit(ctx, app); err != nil {
 		return err
 	}
 
@@ -85,17 +83,17 @@ func createGitEnv(ctx context.Context, rc RootCmd) error {
 // gitInit initalizes the .git project by running the 'git init -b main' on the
 // project dir, if the user doesn't have git installed... A warning message will
 // be displayed and the application will ignore this part of the logic.
-func gitInit(ctx context.Context, rc RootCmd) error {
+func gitInit(ctx context.Context, app Application) error {
 	_, err := exec.LookPath("git")
 	if err != nil {
-		rc.Log.Warningln("[WARN] user doesn't have git installed")
+		app.Log.Warningln("[WARN] user doesn't have git installed")
 		return nil
 	}
 
 	cmd := exec.CommandContext(ctx, "git", "init", "-b", "main")
 
-	if !isRoot(rc.projectName) {
-		cmd.Dir = rc.projectName
+	if !isRoot(app.projectName) {
+		cmd.Dir = app.projectName
 	}
 
 	return cmd.Run()

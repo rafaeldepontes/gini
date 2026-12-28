@@ -1,0 +1,159 @@
+{{define "header"}}services:
+{{end}}
+
+{{define "postgres"}}  postgres:
+    image: postgres:latest
+    container_name: "postgres"
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: "postgres"
+      POSTGRES_USER: "user"
+      POSTGRES_PASSWORD: "pass"
+    deploy:
+      mode: replicated
+      replicas: 1
+    volumes:
+      - postgres:/var/lib/postgresql
+
+{{end}}
+
+{{define "mysql"}}  mysql:
+    image: mysql:8.0
+    container_name: "mysql"
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_DATABASE: "mysql"
+      MYSQL_USER: "user"
+      MYSQL_PASSWORD: "pass"
+      MYSQL_ROOT_PASSWORD: "root"
+    deploy:
+      mode: replicated
+      replicas: 1
+    volumes:
+      - mysql:/var/lib/mysql
+
+{{end}}
+
+{{define "sqlserver"}}  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: "sqlserver"
+    ports:
+      - "1433:1433"
+    environment:
+      ACCEPT_EULA: "Y"
+      SA_PASSWORD: "StrongPassword!123"
+    deploy:
+      mode: replicated
+      replicas: 1
+    volumes:
+      - sqlserver:/var/opt/mssql
+
+{{end}}
+
+{{define "rabbitmq"}}  rabbitmq:
+    image: "rabbitmq:3-management"
+    container_name: rabbitmq
+    environment:
+      - RABBITMQ_DEFAULT_USER=user
+      - RABBITMQ_DEFAULT_PASS=pass
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    deploy:
+      mode: replicated
+      replicas: 1
+
+{{end}}
+
+{{define "kafka"}}  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.1
+    container_name: "zookeeper"
+    ports:
+      - "2181:2181"
+    deploy:
+      mode: replicated
+      replicas: 1
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: "kafka"
+    depends_on:
+      - zookeeper
+    deploy:
+      mode: replicated
+      replicas: 1
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://localhost:9092"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+{{end}}
+
+{{define "mongo"}}  mongo:
+    image: mongo
+    restart: always
+    ports:
+      - "27017:27017"
+    deploy:
+      mode: replicated
+      replicas: 1
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: example
+    volumes:
+      - mongo:/data/db
+
+  mongo-express:
+    image: mongo-express
+    restart: always
+    ports:
+      - "8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_ADMINUSERNAME: root
+      ME_CONFIG_MONGODB_ADMINPASSWORD: example
+      ME_CONFIG_MONGODB_URL: "mongodb://root:example@mongo:27017/"
+
+{{end}}
+
+{{define "redis-compose"}}  redis-compose:
+    image: redis
+    command: redis-server
+    container_name: redis
+    deploy:
+      mode: replicated
+      replicas: 1
+    ports:
+      - "6379:6379"
+
+{{end}}
+
+{{define "golang-project"}}  golang-project:
+    container_name: "my-project"
+    build:
+      context: ./
+      dockerfile: Dockerfile
+    image: golang-project
+{{if .}}    depends_on:
+{{range $name, $_ := .}}      - {{$name}}
+{{end}}{{end}}    deploy:
+      mode: replicated
+      replicas: 1
+    env_file:
+      - .env
+    ports:
+      - "8080:8080"
+
+{{end}}
+
+{{define "volumes"}}{{if .}}volumes:
+{{range $name, $_ := .}}  {{$name}}:
+{{end}}{{end}}{{end}}
