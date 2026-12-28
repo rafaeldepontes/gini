@@ -29,15 +29,16 @@ func nixFlow(ctx context.Context, app Application) error {
 			return err
 		}
 
-		if err := createNixFiles(app, wantsNixCompatFiles); err != nil {
-			return err
-		}
-
-		if err := createDerivationGitignore(app); err != nil {
-			return err
-		}
+		return buildNix(app, wantsNixCompatFiles)
 	}
 	return nil
+}
+
+func buildNix(app Application, compat bool) error {
+	if err := createNixFiles(app, compat); err != nil {
+		return err
+	}
+	return createDerivationGitignore(app)
 }
 
 func askUser(ctx context.Context, log log.Logger, question string) (bool, error) {

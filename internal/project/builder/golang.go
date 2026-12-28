@@ -22,8 +22,6 @@ var goModTemplate string
 var mainGoTemplate []byte
 
 func createGoMod(ctx context.Context, app Application) error {
-	name := path.Join(app.projectName, GoModFile)
-
 	if !isRoot(app.projectName) {
 		// If the directory already exists, the system will delete the old dir.
 		// To prevent this, we are ignoring the error. But I still want to find
@@ -37,6 +35,11 @@ func createGoMod(ctx context.Context, app Application) error {
 		return err
 	}
 
+	return writeGoFiles(app, gitUsername)
+}
+
+func writeGoFiles(app Application, gitUsername string) error {
+	name := path.Join(app.projectName, GoModFile)
 	file, err := os.Create(name)
 	if err != nil {
 		return err

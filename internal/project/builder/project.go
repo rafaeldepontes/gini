@@ -14,7 +14,8 @@ import (
 //go:embed templates/banner.tmpl
 var projectBanner string
 
-var LongDescription string = `Build the project and put it into a new directory, if finished earlier it will delete every single change so far. Otherwise, it will create the docker-compose and Dockerfile if wanted and the "go.mod" file`
+var LongDescription string = `Build a Go project interactively or use flags to generate it without prompts.
+When using flags, --name is required and optional tools are disabled unless selected.`
 
 const (
 	Version              = "1.1.0"
@@ -92,34 +93,24 @@ func (app Application) RevertChanges() error {
 
 // BuildProject initialize the workflow to build the project body.
 //
-// When called it will make some questions to the user and should build the whole
-// project from it, so it's basically a bunch of edge cases...
+// Without flags it asks questions; otherwise it builds from the supplied options.
 func (app *Application) BuildProject() *cobra.Command {
-	return &cobra.Command{
+	var opts buildOptions
+	cmd := &cobra.Command{
 		Use:     "build",
 		Aliases: []string{"b"},
-		Short:   "Build the project based on some questions",
+		Short:   "Build a Go project interactively or with flags",
 		Long:    LongDescription,
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app.Log.PrintBanner(projectBanner)
 			ctx := cmd.Context()
 
-			app.Log.Info("Project name: ")
-			projectName, err := scanLine(ctx)
-			if err != nil {
-				return err
-			}
-			app.projectName = projectName
-
-			if err := createGoMod(ctx, *app); err != nil {
-				return err
-			}
-
-			if err := dockerFlow(ctx, *app); err != nil {
-				return err
-			}
-
-			if err := nixFlow(ctx, *app); err != nil {
+			if cmd.Flags().NFlag() > 0 {
+				if err := opts.build(cmd, app); err != nil {
+					return err
+				}
+			} else if err := app.buildInteractive(ctx); err != nil {
 				return err
 			}
 
@@ -131,6 +122,25 @@ func (app *Application) BuildProject() *cobra.Command {
 			return nil
 		},
 	}
+	opts.register(cmd)
+	return cmd
+}
+
+func (app *Application) buildInteractive(ctx context.Context) error {
+	app.Log.Info("Project name: ")
+	projectName, err := scanLine(ctx)
+	if err != nil {
+		return err
+	}
+	app.projectName = projectName
+
+	if err := createGoMod(ctx, *app); err != nil {
+		return err
+	}
+	if err := dockerFlow(ctx, *app); err != nil {
+		return err
+	}
+	return nixFlow(ctx, *app)
 }
 
 // Update runs "go install github.com/rafaeldepontes/gini@latest"
