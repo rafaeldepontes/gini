@@ -2,19 +2,25 @@ package builder
 
 import (
 	"context"
+	_ "embed"
 	"os"
 	"path"
+	"text/template"
 
 	"github.com/rafaeldepontes/gini/internal/log"
-	"github.com/rafaeldepontes/gini/internal/project/builder/templates"
 )
+
+//go:embed templates/Dockerfile.tmpl
+var dockerFileTemplate []byte
+
+//go:embed templates/docker-compose.yml.tmpl
+var dockerComposeTemplate string
 
 const (
 	DockerCompose = "docker-compose.yml"
 	DockerFile    = "Dockerfile"
 )
 
-// dockerFlow calls all the docker related functions if the users agrees.
 func dockerFlow(ctx context.Context, app Application) error {
 	want, err := hasDocker(ctx, app.Log)
 	if err != nil {
@@ -22,17 +28,14 @@ func dockerFlow(ctx context.Context, app Application) error {
 	}
 
 	if want {
-		// Manages part of the docker logic
 		if err := createDocker(app.projectName); err != nil {
 			return err
 		}
 
-		// Manages brokers
 		if err := messageBrokerFlow(ctx, app); err != nil {
 			return err
 		}
 
-		// Manages databases
 		if err := databaseFlow(ctx, app); err != nil {
 			return err
 		}
@@ -61,14 +64,12 @@ func hasDocker(ctx context.Context, log log.Logger) (bool, error) {
 	return want, nil
 }
 
-// createDocker creates the DockerFile and the docker-compose for the user, initally they are empty
-// but, as the user answers the questions, they should be populated.
 func createDocker(name string) error {
 	pathNameDF := path.Join(name, DockerFile)
 
 	if err := os.WriteFile(
 		pathNameDF,
-		templates.DockerFile,
+		dockerFileTemplate,
 		DefaultFileMode,
 	); err != nil {
 		return err
@@ -76,9 +77,28 @@ func createDocker(name string) error {
 
 	pathNameDC := path.Join(name, DockerCompose)
 
-	return os.WriteFile(
-		pathNameDC,
-		[]byte("services:\n"),
+	if err := os.WriteFile(pathNameDC, nil, DefaultFileMode); err != nil {
+		return err
+	}
+
+	return appendCompose(name, "header", nil)
+}
+
+func appendCompose(projectName, name string, data any) error {
+	composeT, err := template.New(DockerCompose).Parse(dockerComposeTemplate)
+	if err != nil {
+		return err
+	}
+
+	f, err := os.OpenFile(
+		path.Join(projectName, DockerCompose),
+		os.O_WRONLY|os.O_APPEND,
 		DefaultFileMode,
 	)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	return composeT.ExecuteTemplate(f, name, data)
 }

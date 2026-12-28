@@ -2,14 +2,17 @@ package builder
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"os"
 	"os/exec"
 
 	"github.com/rafaeldepontes/gini/internal/log"
-	"github.com/rafaeldepontes/gini/internal/project/builder/templates"
 	"github.com/spf13/cobra"
 )
+
+//go:embed templates/banner.tmpl
+var projectBanner string
 
 var LongDescription string = `Build the project and put it into a new directory, if finished earlier it will delete every single change so far. Otherwise, it will create the docker-compose and Dockerfile if wanted and the "go.mod" file`
 
@@ -98,7 +101,7 @@ func (app *Application) BuildProject() *cobra.Command {
 		Short:   "Build the project based on some questions",
 		Long:    LongDescription,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			app.Log.PrintBanner(templates.ProjectBanner)
+			app.Log.PrintBanner(projectBanner)
 			ctx := cmd.Context()
 
 			app.Log.Info("Project name: ")

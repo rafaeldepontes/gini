@@ -3,15 +3,11 @@ package builder
 import (
 	"bufio"
 	"context"
-	"errors"
-	"io"
 	"os"
-	"path"
 	"strings"
 
 	"github.com/rafaeldepontes/gini/internal/log"
 	enums "github.com/rafaeldepontes/gini/internal/project/builder/enums/database"
-	"github.com/rafaeldepontes/gini/internal/project/builder/templates"
 )
 
 // databaseFlow handles the logic behind the docker-compose and the dockerfile, it appears only once at the start.
@@ -30,33 +26,33 @@ func databaseFlow(ctx context.Context, app Application) error {
 		for _, choice := range choices {
 			switch strings.TrimSpace(choice) {
 			case enums.Postgres:
-				if err := createCompose(app, templates.PostgresCompose, enums.Postgres); err != nil {
+				if err := createCompose(app, "postgres"); err != nil {
 					return err
 				}
 
 			case enums.MySql:
-				if err := createCompose(app, templates.MySQLCompose, enums.MySql); err != nil {
+				if err := createCompose(app, "mysql"); err != nil {
 					return err
 				}
 
 			case enums.SqlServer:
-				if err := createCompose(app, templates.SQLServerCompose, enums.SqlServer); err != nil {
+				if err := createCompose(app, "sqlserver"); err != nil {
 					return err
 				}
 
 			case enums.Mongo:
-				if err := createCompose(app, templates.MongoCompose, enums.Mongo); err != nil {
+				if err := createCompose(app, "mongo"); err != nil {
 					return err
 				}
 
 			case enums.Redis:
-				if err := createGenericCompose(app, templates.RedisCompose, enums.Redis); err != nil {
+				if err := createGenericCompose(app, "redis-compose"); err != nil {
 					return err
 				}
 
 			default:
 				app.Log.Warningln("Invalid input, using PostgreSQL as the default...")
-				if err := createCompose(app, templates.PostgresCompose, enums.Postgres); err != nil {
+				if err := createCompose(app, "postgres"); err != nil {
 					return err
 				}
 
@@ -102,25 +98,12 @@ func askDatabase(log log.Logger) ([]string, error) {
 	return choices, nil
 }
 
-func createCompose(app Application, compose []byte, dbName string) error {
-	f, err := os.OpenFile(
-		path.Join(app.projectName, DockerCompose),
-		os.O_RDWR|os.O_APPEND,
-		DefaultFileMode,
-	)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-
-	_, err = f.Write(compose)
-	if err != nil && !errors.Is(err, io.EOF) {
+func createCompose(app Application, dbName string) error {
+	if err := createGenericCompose(app, dbName); err != nil {
 		return err
 	}
 
 	app.docker.volumes[dbName] = struct{}{}
-	app.docker.dependsOn[dbName] = struct{}{}
-
 	return nil
 }
 
@@ -137,23 +120,11 @@ func hasDatabase(ctx context.Context, log log.Logger) (bool, error) {
 	return ans == "y", nil
 }
 
-func createGenericCompose(app Application, compose []byte, serviceName string) error {
-	f, err := os.OpenFile(
-		path.Join(app.projectName, DockerCompose),
-		os.O_RDWR|os.O_APPEND,
-		DefaultFileMode,
-	)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-
-	_, err = f.Write(compose)
-	if err != nil && !errors.Is(err, io.EOF) {
+func createGenericCompose(app Application, serviceName string) error {
+	if err := appendCompose(app.projectName, serviceName, nil); err != nil {
 		return err
 	}
 
 	app.docker.dependsOn[serviceName] = struct{}{}
-
 	return nil
 }
