@@ -25,7 +25,7 @@ func TestBuildFlagsMinimal(t *testing.T) {
 func TestBuildFlagsAllServices(t *testing.T) {
 	t.Chdir(t.TempDir())
 	isolateGit(t)
-	_, err := runCommand(t, []string{"b", "--name", "full", "-u", "gopher", "--docker", "--databases", "postgres,mysql,sqlserver,mongo,redis", "--databases", "postgres", "--brokers", "rabbitmq,kafka", "--nix", "--nix-compat"})
+	_, err := runCommand(t, []string{"b", "--name", "full", "-u", "gopher", "--databases", "postgres,mysql,sqlserver,mongo,redis", "--databases", "postgres", "--brokers", "rabbitmq,kafka", "--nix", "--nix-compat"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,22 +55,56 @@ func TestBuildFlagsImplicitOptions(t *testing.T) {
 	assertContains(t, readGenerated(t, "implicit", "shell.nix"), ").shellNix")
 }
 
-func TestBuildFlagsDockerAndNixWithoutExtras(t *testing.T) {
+func TestBuildFlagsNixWithoutServices(t *testing.T) {
 	t.Chdir(t.TempDir())
 	isolateGit(t)
-	_, err := runCommand(t, []string{"build", "--name", "simple", "-d", "--nix"})
+	_, err := runCommand(t, []string{"build", "--name", "simple", "-x"})
 	if err != nil {
 		t.Fatal(err)
-	}
-	compose := readGenerated(t, "simple", "docker-compose.yml")
-	assertContains(t, compose, "\n  golang-project:\n")
-	if strings.Contains(compose, "depends_on:") || strings.Contains(compose, "volumes:") {
-		t.Errorf("unexpected empty service configuration:\n%s", compose)
 	}
 	if strings.Contains(readGenerated(t, "simple", "flake.nix"), "github:NixOS/flake-compat") {
 		t.Error("compatibility should be disabled by default")
 	}
-	assertMissing(t, "simple", "default.nix", "shell.nix")
+	assertMissing(t, "simple", "Dockerfile", "docker-compose.yml", "default.nix", "shell.nix")
+}
+
+func TestBuildFlagsBrokerAlias(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		args []string
+	}{
+		{"alias only", []string{"--mbs", "rabbitmq,kafka"}},
+		{"both names", []string{"--brokers", "rabbitmq", "--mbs", "kafka,rabbitmq"}},
+		{"alias first", []string{"--mbs", "kafka", "--brokers", "rabbitmq"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			isolateGit(t)
+			_, err := runCommand(t, append([]string{"build", "-n", "project"}, tt.args...))
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertContains(t, readGenerated(t, "project", "Dockerfile"), `ENTRYPOINT ["/app"]`)
+			compose := readGenerated(t, "project", "docker-compose.yml")
+			assertContains(t, compose, "\n  rabbitmq:\n", "\n  kafka:\n", "    depends_on:\n      - kafka\n      - rabbitmq\n")
+			if strings.Count(compose, "\n  rabbitmq:\n") != 1 || strings.Contains(compose, "\nvolumes:\n") {
+				t.Errorf("unexpected broker configuration:\n%s", compose)
+			}
+		})
+	}
+}
+
+func TestBuildFlagsNixCompatAlias(t *testing.T) {
+	t.Chdir(t.TempDir())
+	isolateGit(t)
+	_, err := runCommand(t, []string{"build", "-n", "project", "-c"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertContains(t, readGenerated(t, "project", "flake.nix"), `url = "github:NixOS/flake-compat";`)
+	assertContains(t, readGenerated(t, "project", "default.nix"), ").defaultNix")
+	assertContains(t, readGenerated(t, "project", "shell.nix"), ").shellNix")
+	assertMissing(t, "project", "Dockerfile", "docker-compose.yml")
 }
 
 func TestBuildFlagsDatabaseAlias(t *testing.T) {
@@ -89,6 +123,7 @@ func TestBuildFlagsDatabaseAlias(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			assertContains(t, readGenerated(t, "project", "Dockerfile"), `ENTRYPOINT ["/app"]`)
 			compose := readGenerated(t, "project", "docker-compose.yml")
 			assertContains(t, compose, "\n  postgres:\n", "\n  redis-compose:\n", "    depends_on:\n      - postgres\n      - redis-compose\n")
 			if strings.Count(compose, "\n  postgres:\n    image:") != 1 {
@@ -98,13 +133,31 @@ func TestBuildFlagsDatabaseAlias(t *testing.T) {
 	}
 }
 
+func TestBuildFlagsServiceAliases(t *testing.T) {
+	t.Chdir(t.TempDir())
+	isolateGit(t)
+	_, err := runCommand(t, []string{"build", "-n", "canonical", "--dbs", "postgres,mysql,sqlserver,mongo,redis", "--mbs", "rabbitmq,kafka"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = runCommand(t, []string{"build", "-n", "aliases", "--dbs", "PSQL, msql, MSSQL, mdb, RD,postgresql,MYSQL,sqlserver,mongodb,redis", "--mbs", "RMQ,kfk,rabbitmq,Kafka"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := readGenerated(t, "canonical", "docker-compose.yml")
+	got := readGenerated(t, "aliases", "docker-compose.yml")
+	if got != want {
+		t.Errorf("aliases should generate the same Compose without duplicate services:\n%s", got)
+	}
+}
+
 func TestBuildFlagsInvalid(t *testing.T) {
 	tests := []struct {
 		name string
 		args []string
 		want string
 	}{
-		{"missing name", []string{"--docker"}, "--name"},
+		{"missing name", []string{"--dbs", "redis"}, "--name"},
 		{"empty name", []string{"--name="}, "--name"},
 		{"unsafe name", []string{"--name", "../escape"}, "--name"},
 		{"current directory", []string{"--name", "."}, "--name"},
@@ -112,9 +165,11 @@ func TestBuildFlagsInvalid(t *testing.T) {
 		{"unknown database", []string{"--name", "project", "--databases", "oracle"}, "unsupported database"},
 		{"unknown database alias", []string{"--name", "project", "--dbs", "oracle"}, "unsupported database"},
 		{"unknown broker", []string{"--name", "project", "--brokers", "nats"}, "unsupported broker"},
-		{"disabled docker", []string{"--name", "project", "--docker=false", "--databases", "postgres"}, "--docker"},
-		{"disabled docker alias", []string{"--name", "project", "--docker=false", "--dbs", "postgres"}, "--docker"},
+		{"unknown broker alias", []string{"--name", "project", "--mbs", "nats"}, "unsupported broker"},
+		{"removed docker flag", []string{"--name", "project", "--docker"}, "unknown flag: --docker"},
+		{"removed docker shorthand", []string{"--name", "project", "-d"}, "unknown shorthand flag"},
 		{"disabled nix", []string{"--name", "project", "--nix=false", "--nix-compat"}, "--nix"},
+		{"disabled nix alias", []string{"--name", "project", "-x=false", "-c"}, "--nix"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
