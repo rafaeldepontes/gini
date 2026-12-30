@@ -18,7 +18,7 @@ var LongDescription string = `Build a Go project interactively or use flags to g
 When using flags, --name is required and optional tools are disabled unless selected.`
 
 const (
-	Version              = "1.2.0"
+	Version              = "2.0.0"
 	Name                 = "Gini"
 	DefaultFileMode      = 0644
 	DefaultDirectoryMode = 0755
