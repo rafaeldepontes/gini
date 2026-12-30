@@ -40,25 +40,37 @@ Use build flags to generate a project without answering prompts:
 ```bash
 gini build --name my-project --username my-user
 
-gini build --name my-api --username my-user --docker --dbs postgres,redis --brokers rabbitmq --nix
+gini build --name my-api --username my-user --dbs psql,rd --mbs rmq --nix
 
-gini b -n my-app -u my-user -d --nix-compat
+gini b -n my-app -u my-user -c
 ```
 
 | Flag | Short | Default | Description |
 | --- | --- | --- | --- |
 | `--name` | `-n` | Required | Name of the new project directory. |
 | `--username` | `-u` | `username` | GitHub username for the generated Go module (`github.com/username/project`). |
-| `--docker` | `-d` | `false` | Generate a Dockerfile and Docker Compose. |
-| `--databases`, `--dbs` | | None | Select `postgres`, `mysql`, `sqlserver`, `mongo`, or `redis`. Implies `--docker`. |
-| `--brokers` | | None | Select `rabbitmq` or `kafka`. Implies `--docker`. |
-| `--nix` | | `false` | Generate `flake.nix`. |
-| `--nix-compat` | | `false` | Generate `default.nix` and `shell.nix`. Implies `--nix`. |
+| `--databases`, `--dbs` | | None | Select `postgres`, `mysql`, `sqlserver`, `mongo`, or `redis`. Generates Docker files automatically. |
+| `--brokers`, `--mbs` | | None | Select `rabbitmq` or `kafka`. Generates Docker files automatically. |
+| `--nix` | `-x` | `false` | Generate `flake.nix`. |
+| `--nix-compat` | `-c` | `false` | Generate `default.nix` and `shell.nix`. Implies `--nix`. |
 
-- Use comma-separated lists or repeat `--databases` (or its alias `--dbs`) and `--brokers` to select multiple services. Names are case-insensitive; `postgresql` and `mongodb` are also accepted. Duplicate selections are ignored.
-- Optional tools are disabled unless selected. Explicitly disabling Docker or Nix while selecting options that require them returns an error.
+- Use comma-separated lists or repeat `--databases` (alias `--dbs`) and `--brokers` (alias `--mbs`) to select multiple services. Names and aliases are case-insensitive. Duplicate selections are ignored.
+- Selecting any database or broker automatically generates the Dockerfile and Docker Compose. Without services, non-interactive builds do not generate Docker files. Use interactive mode if you want Docker without services.
+- Optional tools are disabled unless selected. Explicitly disabling Nix while selecting compatibility files returns an error.
 - The project name must be a new directory name in the current directory, starting with a letter or number and containing only letters, numbers, dots, underscores, or hyphens (not ending in a dot). Existing directories are not overwritten. Use the interactive mode to initialize the current directory.
 - Git is initialized when available, as in interactive mode.
+
+#### Database and message broker aliases
+
+| Service | Accepted names |
+| --- | --- |
+| PostgreSQL | `postgres`, `postgresql`, `psql` |
+| MySQL | `mysql`, `msql` |
+| SQL Server | `sqlserver`, `mssql` |
+| MongoDB | `mongo`, `mongodb`, `mdb` |
+| Redis | `redis`, `rd` |
+| RabbitMQ | `rabbitmq`, `rmq` |
+| Kafka | `kafka`, `kfk` |
 
 Run `gini build --help` to see the available flags.
 

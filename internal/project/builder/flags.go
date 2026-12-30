@@ -13,7 +13,6 @@ import (
 type buildOptions struct {
 	name      string
 	username  string
-	docker    bool
 	databases []string
 	brokers   []string
 	nix       bool
@@ -27,12 +26,12 @@ func (opts *buildOptions) register(cmd *cobra.Command) {
 	flags := cmd.Flags()
 	flags.StringVarP(&opts.name, "name", "n", "", "Name of the new project directory (required when using flags)")
 	flags.StringVarP(&opts.username, "username", "u", "username", "GitHub username for the Go module")
-	flags.BoolVarP(&opts.docker, "docker", "d", false, "Generate Dockerfile and Docker Compose")
-	flags.StringSliceVar(&opts.databases, "databases", nil, "Databases: postgres, mysql, sqlserver, mongo, redis (implies --docker)")
+	flags.StringSliceVar(&opts.databases, "databases", nil, "Databases: postgres/postgresql/psql, mysql/msql, sqlserver/mssql, mongo/mongodb/mdb, redis/rd (generates Docker files)")
 	flags.Var(flags.Lookup("databases").Value, "dbs", "Alias for --databases")
-	flags.StringSliceVar(&opts.brokers, "brokers", nil, "Message brokers: rabbitmq, kafka (implies --docker)")
-	flags.BoolVar(&opts.nix, "nix", false, "Generate a Nix flake")
-	flags.BoolVar(&opts.nixCompat, "nix-compat", false, "Generate default.nix and shell.nix (implies --nix)")
+	flags.StringSliceVar(&opts.brokers, "brokers", nil, "Message brokers: rabbitmq/rmq, kafka/kfk (generates Docker files)")
+	flags.Var(flags.Lookup("brokers").Value, "mbs", "Alias for --brokers")
+	flags.BoolVarP(&opts.nix, "nix", "x", false, "Generate a Nix flake")
+	flags.BoolVarP(&opts.nixCompat, "nix-compat", "c", false, "Generate default.nix and shell.nix (implies --nix)")
 }
 
 func (opts *buildOptions) validate(cmd *cobra.Command) error {
@@ -45,25 +44,23 @@ func (opts *buildOptions) validate(cmd *cobra.Command) error {
 
 	var err error
 	opts.databases, err = normalizeServices(opts.databases, "database", map[string]string{
-		"postgres": "postgres", "postgresql": "postgres", "mysql": "mysql",
-		"sqlserver": "sqlserver", "mongo": "mongo", "mongodb": "mongo", "redis": "redis-compose",
+		"postgres": "postgres", "postgresql": "postgres", "psql": "postgres",
+		"mysql": "mysql", "msql": "mysql",
+		"sqlserver": "sqlserver", "mssql": "sqlserver",
+		"mongo": "mongo", "mongodb": "mongo", "mdb": "mongo",
+		"redis": "redis-compose", "rd": "redis-compose",
 	})
 	if err != nil {
 		return err
 	}
 	opts.brokers, err = normalizeServices(opts.brokers, "broker", map[string]string{
-		"rabbitmq": "rabbitmq", "kafka": "kafka",
+		"rabbitmq": "rabbitmq", "rmq": "rabbitmq",
+		"kafka": "kafka", "kfk": "kafka",
 	})
 	if err != nil {
 		return err
 	}
 
-	if len(opts.databases) > 0 || len(opts.brokers) > 0 {
-		if cmd.Flags().Changed("docker") && !opts.docker {
-			return errors.New("--databases/--dbs and --brokers require --docker")
-		}
-		opts.docker = true
-	}
 	if opts.nixCompat {
 		if cmd.Flags().Changed("nix") && !opts.nix {
 			return errors.New("--nix-compat requires --nix")
@@ -107,7 +104,7 @@ func (opts buildOptions) build(cmd *cobra.Command, app *Application) error {
 	if err := writeGoFiles(*app, opts.username); err != nil {
 		return err
 	}
-	if opts.docker {
+	if len(opts.databases) > 0 || len(opts.brokers) > 0 {
 		if err := createDocker(app.projectName); err != nil {
 			return err
 		}
